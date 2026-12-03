@@ -149,7 +149,7 @@ def convert_to_parquet(
 
 
 @task
-def write_parquet_component(df: pd.DataFrame, source_url: str, directory: str) -> dict:
+def write_parquet_component(df: pd.DataFrame, source_url: str, directory: str, name: str | None = None) -> dict:
     """Write one source's DataFrame to a local Parquet file, named after the source file.
 
     Writing locally (not to lakeFS) lets a multi-source flow release each DataFrame before the
@@ -160,11 +160,12 @@ def write_parquet_component(df: pd.DataFrame, source_url: str, directory: str) -
         df: DataFrame to store.
         source_url: URL of the source file; its filename stem names the parquet file.
         directory: Local directory to write into.
+        name: Optional name of the parquet file (without ``.parquet``), in place of the source file's name.
 
     Returns:
         ``{"componentId": <file name>, "local_path": <path>, "size": <bytes>}``.
     """
-    name = Path(source_url.split("?")[0]).stem + ".parquet"
+    name = (name or Path(source_url.split("?")[0]).stem) + ".parquet"
     local_path = os.path.join(directory, name)
     df.to_parquet(local_path, index=False)
     return {"componentId": name, "local_path": local_path, "size": os.path.getsize(local_path)}

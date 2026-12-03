@@ -1,7 +1,9 @@
 """Prefect task for downloading a dataset file to local storage."""
 
+import gzip
 import hashlib
 import os
+import shutil
 import urllib.request
 from urllib.parse import urlsplit, urlunsplit
 
@@ -57,6 +59,25 @@ def _github_media_url(url: str) -> str:
     return urlunsplit((parts.scheme, _GITHUB_MEDIA_HOST, "/media" + parts.path, parts.query, ""))
 
 
+_GZIP_MAGIC = b"\x1f\x8b"
+
+
+def _gunzip_in_place(path: str) -> bool:
+    """Decompress a gzip file in place; return whether it was one.
+
+    Sources such as Nextstrain publish their tables as ``.tsv.gz``. The raw object in lakeFS is the
+    uncompressed table, so its path keeps the ``.csv``/``.tsv`` extension the rest of the flow expects.
+    """
+    with open(path, "rb") as f:
+        if f.read(2) != _GZIP_MAGIC:
+            return False
+    tmp = path + ".gunzip"
+    with gzip.open(path, "rb") as src, open(tmp, "wb") as dst:
+        shutil.copyfileobj(src, dst, 1 << 20)
+    os.replace(tmp, path)
+    return True
+
+
 def _sha256_file(path: str) -> str:
     """Return the hex sha256 digest of a local file."""
     digest = hashlib.sha256()
@@ -68,7 +89,7 @@ def _sha256_file(path: str) -> str:
 
 @task
 def download_file(url: str, local_path: str) -> None:
-    """Download a file from the given URL and save it to local_path as-is.
+    """Download a file from the given URL and save it to local_path as-is, or decompressed if it is gzip.
 
     If the server returns a Git LFS pointer instead of the data (as ``raw.githubusercontent.com``
     does for LFS files), the real file is fetched from ``media.githubusercontent.com`` and its
@@ -100,4 +121,6 @@ def download_file(url: str, local_path: str) -> None:
             os.remove(local_path)
         raise
 
+    if _gunzip_in_place(local_path):
+        logger.info("Decompressed the gzip file (%d bytes)", os.path.getsize(local_path))
     logger.info("Download complete")

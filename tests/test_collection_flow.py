@@ -39,9 +39,9 @@ def _run(sources=SOURCES, **overrides):
         "resolve_source_changed_at": rec("change", "2026-01-01T00:00:00Z"),
         "create_fdo_metadata": rec("raw_fdo", lambda name, *a, **k: {"@id": f"Q-{name}-raw", "profile": {"url": a[0]}}),
         "commit_to_lakefs": rec("commit"),
-        "parse_dataset": rec("parse", lambda path, delim, skiprows=0: next(frames)),
+        "parse_dataset": rec("parse", lambda path, delim, skiprows=0, low_memory=True: next(frames)),
         "store_to_mariadb": rec("mariadb"),
-        "write_parquet_component": rec("parquet", lambda df, url, directory: {"componentId": Path(url).stem + ".parquet", "local_path": f"{directory}/x", "size": len(df)}),
+        "write_parquet_component": rec("parquet", lambda df, url, directory, name=None: {"componentId": (name or Path(url).stem) + ".parquet", "local_path": f"{directory}/x", "size": len(df)}),
         "create_collection_fdo": rec("collection_fdo", {"@id": "QCOLL"}),
         "publish_collection": rec("publish"),
     }
@@ -158,3 +158,55 @@ def test_missing_qid_seed_is_rejected_before_any_work():
 
 def test_validate_sources_accepts_the_sample_sources():
     _validate_sources(SOURCES)
+
+
+# ── derived table ────────────────────────────────────────────────────────────
+
+DERIVING = [
+    {**SOURCES[0], "qid_seed": "seed_a", "component_name": "comp_a",
+     "derive": {"format": "nextstrain_counts", "pathogen": "SARS-CoV-2"}},
+    {**SOURCES[1]},
+]
+
+
+def test_derived_table_is_stored_and_published_as_the_first_component():
+    frame = pd.DataFrame({"location": ["Germany"], "clade": ["25C"], "date": ["2026-11-09"], "sequences": [2]})
+    with patch("flow.collection_flow.circulation.counts", return_value="counts-a") as counts, \
+         patch("flow.collection_flow.circulation.shares", return_value=frame) as shares:
+        calls = _run(sources=DERIVING, derived_table="kvis_derived")
+
+    counts.assert_called_once()
+    assert counts.call_args.args[1] == DERIVING[0]["derive"]   # only the source with derive
+    shares.assert_called_once_with(["counts-a"])
+    mariadb = [c for c in calls if c[0] == "mariadb"]
+    assert mariadb[-1][1][1:] == ("kvis_derived", "db", None)
+    fdo_call = next(c for c in calls if c[0] == "collection_fdo")
+    assert [comp["componentId"] for comp in fdo_call[1][2]] == ["kvis_derived.parquet", "comp_a.parquet",
+                                                               "KVIS_Impfquoten_Kinder.parquet"]
+
+
+def test_source_qid_seed_reaches_the_raw_fdo():
+    with patch("flow.collection_flow.circulation.counts"), \
+         patch("flow.collection_flow.circulation.shares", return_value=pd.DataFrame()):
+        raw_calls = [c for c in _run(sources=DERIVING, derived_table="kvis_derived") if c[0] == "raw_fdo"]
+
+    assert raw_calls[0][2]["qid_seed"] == "seed_a"
+    assert "qid_seed" not in raw_calls[1][2]
+
+
+def test_low_memory_is_passed_to_the_parser():
+    sources = [{**SOURCES[0], "source_low_memory": False}, SOURCES[1]]
+    parse = [c for c in _run(sources=sources) if c[0] == "parse"]
+
+    assert [c[1][3] for c in parse] == [False, True]
+
+
+@pytest.mark.parametrize("sources, derived_table, message", [
+    (SOURCES, "kvis_derived", "no source has 'derive'"),
+    (DERIVING, None, "has no derived_table"),
+    ([{**DERIVING[0], "derive": {"format": "x"}}, SOURCES[1]], "kvis_derived", "derive.format must be one of"),
+    ([{**SOURCES[0], "component_name": "same"}, {**SOURCES[1], "component_name": "same"}], None, "parquet file name"),
+])
+def test_derive_and_derived_table_go_together(sources, derived_table, message):
+    with pytest.raises(ValueError, match=message):
+        _validate_sources(sources, derived_table)

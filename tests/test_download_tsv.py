@@ -128,3 +128,24 @@ def test_ordinary_file_that_mentions_lfs_later_is_not_treated_as_a_pointer(tmp_p
 def test_github_media_url_maps_raw_path_and_keeps_query():
     assert _github_media_url(RAW_URL) == MEDIA_URL
     assert _github_media_url(RAW_URL + "?token=abc").endswith("/file.tsv?token=abc")
+
+
+def test_gzip_file_is_stored_decompressed(tmp_path: Path):
+    import gzip
+
+    url = "https://data.example.org/files/global.tsv.gz"
+    target = tmp_path / "out.tsv"
+    with patch("tasks.download_tsv.urllib.request.urlretrieve", side_effect=_fake({url: gzip.compress(CONTENT)})):
+        download_file.fn(url, str(target))
+
+    assert target.read_bytes() == CONTENT
+    assert not (tmp_path / "out.tsv.gunzip").exists()
+
+
+def test_plain_file_is_not_touched_by_the_gzip_check(tmp_path: Path):
+    url = "https://data.example.org/files/plain.tsv"
+    target = tmp_path / "out.tsv"
+    with patch("tasks.download_tsv.urllib.request.urlretrieve", side_effect=_fake({url: CONTENT})):
+        download_file.fn(url, str(target))
+
+    assert target.read_bytes() == CONTENT

@@ -215,3 +215,71 @@ datasets:
           source_url: https://raw.githubusercontent.com/robert-koch-institut/Inanspruchnahme_von_Routineimpfungen_in_Deutschland-Ergebnisse_aus_der_KV-Impfsurveillance/refs/heads/main/KVIS_Impfquoten_Kinder.tsv
           lakefs_object_path: vaccination/routine/RKI__kvis_vaccination_rates_children.tsv
           mariadb_table: kvis_vaccination_rates_children
+  circulating_subtypes:
+    enabled: true
+    display_name: Circulating Subtypes of SARS-CoV-2, Influenza and RSV
+    description: |-
+      Which subtypes of SARS-CoV-2, influenza and RSV circulate in a country, and with what share, week by week. One row per ISO week, country, pathogen and subtype, worldwide.
+
+      The main component `circulating_subtypes.parquet` (also the MariaDB table `circulating_subtypes`) has the columns `week_start` (Monday of the ISO week), `iso_year`, `iso_week`, `country`, `country_code` (ISO 3166-1 alpha-3), `pathogen`, `subtype_system`, `subtype`, `count`, `total` and `share`, and `source`. `total` is the number of samples of the pathogen with a known subtype in that country and week, from the same source; `share` is `count / total`. Small totals give uncertain shares, so always look at `total` too.
+
+      - SARS-CoV-2: Nextstrain clades (e.g. 21J = Delta, 25C), from the sequences that Nextstrain counts per country and day from open GenBank/ENA data, since December 2019.
+      - Influenza: WHO FluNet detections by subtype (A(H1N1)pdm09, A(H1), A(H3), A(H5), A(H7N9)) and B lineage (B/Victoria, B/Yamagata), summed over the sentinel, non-sentinel and other surveillance of a country, since 1995. Detections without subtype or lineage are not counted, so the shares are among typed detections.
+      - RSV: Nextstrain clades of RSV-A and RSV-B (e.g. A.D.1, B.D.E.1), from open human sequences with a full collection date. Both files count towards one total, so the shares of all A clades together give the share of RSV-A.
+
+      The shares of different sources are never mixed: sequencing (Nextstrain) and laboratory detections (FluNet) count different samples. The source tables are included as further components, as downloaded.
+    license_id: cc-by
+    attribution: "Nextstrain (nextstrain.org), SARS-CoV-2 clade counts and RSV sequence metadata from open GenBank/ENA and Pathoplexus data, with thanks to the originating and submitting laboratories; World Health Organization (WHO), FluNet, via the WHO FluMart data API."
+    qid_seed: circulating_subtypes
+    dataset_url: https://nextstrain.org
+    schedule: "0 4 * * 1"   # weekly, Mondays 04:00; Nextstrain and FluNet update weekly
+    deployment_name: download__circulating_subtypes
+    parameters:
+      derived_table: circulating_subtypes
+      sources:
+        - name: circulating_subtypes_sarscov2_clade_counts
+          display_name: "Nextstrain SARS-CoV-2 Clade Counts"
+          description: Number of open SARS-CoV-2 sequences per country, Nextstrain clade and collection day, as used by the Nextstrain variant forecasts (forecasts-ncov, open data).
+          source_url: https://data.nextstrain.org/files/workflows/forecasts-ncov/open/nextstrain_clades/global.tsv.gz
+          lakefs_object_path: circulation/covid/NEXTSTRAIN__sarscov2_clade_counts.tsv
+          mariadb_table: circulating_subtypes_sarscov2_clade_counts
+          qid_seed: circulating_subtypes_sarscov2_clade_counts
+          component_name: nextstrain_sarscov2_clade_counts
+          derive:
+            format: nextstrain_counts
+            pathogen: SARS-CoV-2
+        - name: circulating_subtypes_flunet
+          display_name: "WHO FluNet Weekly Laboratory Surveillance, All Countries"
+          description: Weekly WHO FluNet virological surveillance of all reporting countries since 1995, with influenza detections by subtype and lineage, one row per country, week and surveillance system.
+          source_url: "https://xmart-api-public.who.int/FLUMART/VIW_FNT?$format=csv"
+          lakefs_object_path: circulation/influenza/WHO__flunet_global.csv
+          mariadb_table: circulating_subtypes_flunet
+          qid_seed: circulating_subtypes_flunet
+          component_name: who_flunet
+          source_low_memory: false   # some columns hold numbers in early rows and text later
+          derive:
+            format: flunet
+        - name: circulating_subtypes_rsv_a_metadata
+          display_name: "Nextstrain RSV-A Sequence Metadata"
+          description: Metadata of the open RSV-A sequences that Nextstrain uses (from Pathoplexus and GenBank), one row per sequence, with collection date, country and Nextstrain clade.
+          source_url: https://data.nextstrain.org/files/workflows/rsv/a/metadata.tsv.gz
+          lakefs_object_path: circulation/rsv/NEXTSTRAIN__rsv_a_metadata.tsv
+          mariadb_table: circulating_subtypes_rsv_a_metadata
+          qid_seed: circulating_subtypes_rsv_a_metadata
+          component_name: nextstrain_rsv_a_metadata
+          derive:
+            format: nextstrain_metadata
+            pathogen: RSV
+            subtype_fallback: A
+        - name: circulating_subtypes_rsv_b_metadata
+          display_name: "Nextstrain RSV-B Sequence Metadata"
+          description: Metadata of the open RSV-B sequences that Nextstrain uses (from Pathoplexus and GenBank), one row per sequence, with collection date, country and Nextstrain clade.
+          source_url: https://data.nextstrain.org/files/workflows/rsv/b/metadata.tsv.gz
+          lakefs_object_path: circulation/rsv/NEXTSTRAIN__rsv_b_metadata.tsv
+          mariadb_table: circulating_subtypes_rsv_b_metadata
+          qid_seed: circulating_subtypes_rsv_b_metadata
+          component_name: nextstrain_rsv_b_metadata
+          derive:
+            format: nextstrain_metadata
+            pathogen: RSV
+            subtype_fallback: B

@@ -222,12 +222,13 @@ def test_run_daily_is_no_longer_accepted():
         _validate_dataset_config("x", _entry(), {**DEFAULTS, "run_daily": True})
 
 
-def test_every_single_file_dataset_keeps_the_nightly_schedule_and_the_vaccination_collection_runs_weekly():
+def test_every_single_file_dataset_keeps_the_nightly_schedule_and_the_collections_run_weekly():
     defaults, datasets = _load_registry()
 
     schedules = {key: _validate_dataset_config(key, config, defaults)[2] for key, config in datasets.items()}
 
     assert schedules.pop("kvis_vaccination_rates") == "0 3 * * 1"
+    assert schedules.pop("circulating_subtypes") == "0 4 * * 1"
     assert len(schedules) >= 15
     assert set(schedules.values()) == {NIGHTLY}
 
@@ -342,6 +343,37 @@ def test_the_vaccination_entry_in_the_registry_is_a_valid_collection():
     assert [s["mariadb_table"] for s in parameters["sources"]] == ["kvis_vaccination_rates_adults", "kvis_vaccination_rates_children"]
     assert parameters["qid_seed"] == "kvis_vaccination_rates"  # keeps the QID of the existing processed dataset
     assert parameters["lakefs_repo"] == "data-raw" and parameters["lakefs_processed_repo"] == "data-processed"
+
+
+def test_the_circulation_entry_in_the_registry_is_a_valid_collection_with_a_derived_table():
+    defaults, datasets = _load_registry()
+
+    _, parameters, _ = _validate_dataset_config("circulating_subtypes", datasets["circulating_subtypes"], defaults)
+
+    assert parameters["derived_table"] == "circulating_subtypes"
+    assert [s["derive"]["format"] for s in parameters["sources"]] == [
+        "nextstrain_counts", "flunet", "nextstrain_metadata", "nextstrain_metadata",
+    ]
+    # Every raw file has its own seed: two of the source files are both called metadata.tsv.gz, and the
+    # FluNet URL has the same file name as the existing who_flunet_germany entry.
+    assert all(s["qid_seed"] for s in parameters["sources"])
+
+
+def test_a_derived_table_must_be_named_after_the_key():
+    entry = {
+        "enabled": True, "display_name": "X", "description": "X.", "license_id": "cc-by", "attribution": "X.",
+        "deployment_name": "download__x", "qid_seed": "x",
+        "parameters": {
+            "derived_table": "other",
+            "sources": [{
+                "name": "x_a", "source_url": "https://example.com/a.tsv", "lakefs_object_path": "circulation/covid/NS__a.tsv",
+                "mariadb_table": "x_a", "derive": {"format": "nextstrain_counts", "pathogen": "SARS-CoV-2"},
+            }],
+        },
+    }
+
+    with pytest.raises(ValueError, match="derived_table must be 'x'"):
+        check_registry(DEFAULTS, {"x": entry})
 
 
 # ── conventions of the registry (check_registry) ──────────────────────────────
