@@ -6,6 +6,7 @@ from pathlib import Path
 from prefect import flow
 
 from flow.dataset_flow import _resolve_delimiter, _validate_required_parameters
+from tasks import circulation
 from tasks.commit_to_lakefs import commit_to_lakefs
 from tasks.convert_to_parquet import publish_collection, write_parquet_component
 from tasks.create_fdo_metadata import create_collection_fdo, create_fdo_metadata
@@ -20,17 +21,28 @@ PROCESSED_BRANCH = "main"
 REQUIRED_SOURCE_KEYS = ("name", "source_url", "lakefs_object_path", "mariadb_table")
 
 
-def _validate_sources(sources: list[dict]) -> None:
+def component_name(source: dict) -> str:
+    """Name of a source's parquet component: ``component_name`` if given, else the source file's name."""
+    return source.get("component_name") or Path(source["source_url"].split("?")[0]).stem
+
+
+def _validate_sources(sources: list[dict], derived_table: str | None = None) -> None:
     """Check the ``sources`` list of a collection.
 
     Args:
         sources: One mapping per source file. Required keys: ``name``, ``source_url``,
             ``lakefs_object_path`` and ``mariadb_table``; optional: ``display_name``,
-            ``description``, ``source_delimiter`` and ``source_skiprows``.
+            ``description``, ``source_delimiter``, ``source_skiprows``, ``source_low_memory`` (false: infer
+            column types from the whole file, see ``parse_dataset``), ``qid_seed`` (seed of the
+            raw QID, when the source file's name is not unique), ``component_name`` (name of the
+            parquet file, when the source file's name is not unique or not telling) and ``derive``
+            (how the source enters the derived table, see ``tasks/circulation.py``).
+        derived_table: Name of the derived table of the collection, if it has one.
 
     Raises:
-        ValueError: If the list is empty, a source lacks a required key, or two sources would
-            write to the same raw object, MariaDB table or parquet file.
+        ValueError: If the list is empty, a source lacks a required key, two sources would
+            write to the same raw object, MariaDB table or parquet file, or ``derive`` and
+            ``derived_table`` do not go together.
     """
     if not sources:
         raise ValueError("A collection needs at least one source.")
@@ -41,11 +53,21 @@ def _validate_sources(sources: list[dict]) -> None:
     for label, values in {
         "lakefs_object_path": [s["lakefs_object_path"] for s in sources],
         "mariadb_table": [s["mariadb_table"] for s in sources],
-        "parquet file name": [Path(s["source_url"].split("?")[0]).stem for s in sources],
+        "parquet file name": [component_name(s) for s in sources] + ([derived_table] if derived_table else []),
     }.items():
         duplicates = sorted({v for v in values if values.count(v) > 1})
         if duplicates:
             raise ValueError(f"Sources must have distinct {label} values, duplicated: {', '.join(duplicates)}.")
+    deriving = [s for s in sources if "derive" in s]
+    if derived_table and not deriving:
+        raise ValueError(f"derived_table {derived_table!r} is set, but no source has 'derive'.")
+    if deriving and not derived_table:
+        raise ValueError("Sources have 'derive', but the collection has no derived_table.")
+    for index, source in enumerate(sources, start=1):
+        if "derive" in source:
+            problems = circulation.check_options(source["derive"])
+            if problems:
+                raise ValueError(f"Source #{index}: {'; '.join(problems)}.")
 
 
 @flow
@@ -63,6 +85,7 @@ def run_dataset_collection(
     dataset_url: str | None = None,
     license_id: str | None = None,
     attribution: str | None = None,
+    derived_table: str | None = None,
 ) -> None:
     """Download several source files and publish them as one dataset.
 
@@ -71,6 +94,10 @@ def run_dataset_collection(
     own MariaDB table. The sources are processed one after the other, so only one DataFrame is in
     memory at a time. Afterwards the Parquet files of all sources are published to
     ``data-processed`` as the components of one dataset, with one FDO and one commit.
+
+    With ``derived_table``, the sources that have ``derive`` are also turned into weekly counts
+    (``tasks/circulation.py``), and the combined table is published as one more component and
+    MariaDB table of that name.
 
     Args:
         dataset_name: Dataset key, used as the name of the combined dataset.
@@ -87,6 +114,7 @@ def run_dataset_collection(
         dataset_url: Optional page of the dataset as a whole; defaults to the first source URL.
         license_id: Optional licence identifier (CKAN licence list value) for all FDOs.
         attribution: Optional credit line for all FDOs.
+        derived_table: Optional name of the derived table (parquet component and MariaDB table).
 
     Raises:
         ValueError: If required parameters are missing or the sources are invalid.
@@ -102,11 +130,12 @@ def run_dataset_collection(
             "qid_seed": qid_seed,
         }
     )
-    _validate_sources(sources)
+    _validate_sources(sources, derived_table)
     delimiters = [_resolve_delimiter(s["lakefs_object_path"], s.get("source_delimiter")) for s in sources]
 
     raw_fdos: list[dict] = []
     components: list[dict] = []
+    derived_counts = []
     with tempfile.TemporaryDirectory() as tmp:
         for source, delimiter in zip(sources, delimiters):
             object_path = source["lakefs_object_path"]
@@ -114,17 +143,27 @@ def run_dataset_collection(
 
             download_file(source["source_url"], local_path)
             source_changed_at = resolve_source_changed_at(local_path, lakefs_repo, lakefs_branch, object_path)
+            seed = {"qid_seed": source["qid_seed"]} if source.get("qid_seed") else {}
             raw_fdo = create_fdo_metadata(
                 source["name"], source["source_url"], object_path, source.get("description"),
                 source.get("display_name"), source_changed_at, license_id=license_id, attribution=attribution,
+                **seed,
             )
             commit_to_lakefs(local_path, lakefs_repo, lakefs_branch, object_path, lakefs_commit_message, raw_fdo)
 
-            df = parse_dataset(local_path, delimiter, source.get("source_skiprows", 0))
+            df = parse_dataset(local_path, delimiter, source.get("source_skiprows", 0), source.get("source_low_memory", True))
             store_to_mariadb(df, source["mariadb_table"], mariadb_database, None)
-            components.append(write_parquet_component(df, source["source_url"], tmp))
+            components.append(write_parquet_component(df, source["source_url"], tmp, component_name(source)))
             raw_fdos.append(raw_fdo)
+            if "derive" in source:
+                derived_counts.append(circulation.counts(df, source["derive"]))
             del df  # free the memory before the next (possibly large) source is parsed
+
+        if derived_table:
+            derived = circulation.shares(derived_counts)
+            store_to_mariadb(derived, derived_table, mariadb_database, None)
+            # The derived table comes first: it is what the dataset is for.
+            components.insert(0, write_parquet_component(derived, f"{derived_table}.parquet", tmp, derived_table))
 
         fdo = create_collection_fdo(
             dataset_name, raw_fdos, components, lakefs_processed_repo, PROCESSED_BRANCH, qid_seed,

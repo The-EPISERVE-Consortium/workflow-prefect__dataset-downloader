@@ -1,6 +1,6 @@
 # workflow-prefect__dataset-downloader
 
-Prefect 3 workflow that downloads epidemiological datasets from public sources (RKI GitHub repos, the WHO FluMart API, Open-Meteo API), publishes them to lakeFS with FDO metadata sidecars, converts them to Parquet in `data-processed`, and loads them into MariaDB. Most datasets are one source file; a dataset can also consist of several source files (see [Datasets with several source files](#datasets-with-several-source-files)). Dataset-specific parameters live in `deploy/datasets.yaml`.
+Prefect 3 workflow that downloads epidemiological datasets from public sources (RKI GitHub repos, the WHO FluMart API, Open-Meteo API, Nextstrain), publishes them to lakeFS with FDO metadata sidecars, converts them to Parquet in `data-processed`, and loads them into MariaDB. Most datasets are one source file; a dataset can also consist of several source files (see [Datasets with several source files](#datasets-with-several-source-files)). Dataset-specific parameters live in `deploy/datasets.yaml`.
 
 ## Structure
 
@@ -9,6 +9,7 @@ Prefect 3 workflow that downloads epidemiological datasets from public sources (
 | `flow/dataset_flow.py` | Generic Prefect flow for a dataset of one source file (`run_dataset`) |
 | `flow/collection_flow.py` | Prefect flow for a dataset of several source files (`run_dataset_collection`) |
 | `tasks/*.py` | Individual Prefect tasks |
+| `tasks/circulation.py` | Weekly shares of circulating subtypes, derived from the sources of `circulating_subtypes` |
 | `deploy/__main__.py` | Package entrypoint for `python -m deploy` |
 | `deploy/deployer.py` | Argument parsing for deployment commands |
 | `deploy/deploy_registry.py` | YAML-backed Prefect deployment helper |
@@ -91,7 +92,8 @@ The registry deploys it with `run_dataset_collection` (`flow/collection_flow.py`
           lakefs_object_path: vaccination/routine/RKI__kvis_vaccination_rates_adults.tsv
           mariadb_table: kvis_vaccination_rates_adults    #   lakefs_object_path, mariadb_table
           display_name: ...                          # optional per source: display_name, description,
-          description: ...                           #   source_delimiter, source_skiprows
+          description: ...                           #   source_delimiter, source_skiprows, source_low_memory,
+                                                     #   qid_seed, component_name, derive
         - name: kvis_vaccination_rates_children
           ...
 ```
@@ -101,8 +103,10 @@ commit to `data-raw` with its own raw FDO, load into its own MariaDB table (repl
 the Parquet file to a temporary directory. After the last source the Parquet files and **one**
 processed FDO are uploaded to `data-processed` and committed together. Notes:
 
-- The QID of each raw FDO comes from the source file name (as for single-file datasets), the QID of
-  the combined processed FDO from `qid_seed`, which is therefore required. The processed FDO lists the
+- The QID of each raw FDO comes from the source file name (as for single-file datasets), or from the
+  source's own `qid_seed` when that name is not unique (e.g. two files called `metadata.tsv.gz`); the
+  QID of the combined processed FDO comes from `qid_seed`, which is therefore required. Likewise the
+  Parquet file is named after the source file, or after the source's `component_name`. The processed FDO lists the
   raw FDOs in `prov:wasDerivedFrom` and takes the latest `source_changed_at` of the sources.
 - There is no early exit when nothing changed: a run always downloads, reloads the MariaDB tables
   and rewrites the Parquet files, like `run_dataset` does. Use a `schedule` that matches how often
@@ -110,9 +114,41 @@ processed FDO are uploaded to `data-processed` and committed together. Notes:
   is already committed and loaded.
 - Column types come from pandas, as for all datasets; MariaDB columns are `TEXT`.
 - Files stored in Git LFS (see below) work with their normal `raw.githubusercontent.com` URL.
+- `source_low_memory: false` makes pandas infer each column's type from the whole file. A file whose
+  columns hold numbers in early rows and text later (WHO FluNet) needs it, or it cannot be written to
+  Parquet.
+
+### Derived table
+
+A collection can also publish one table computed from its sources: `derived_table` (under
+`parameters:`) names it, and each source that contributes has a `derive` mapping. So far the only
+derivation is the circulating subtypes (`tasks/circulation.py`): each source is turned into weekly
+counts per country and subtype by an adapter for its **format**, and the counts of all sources are
+combined into shares. The derived table is the first component of the dataset and is also loaded into
+MariaDB under its name, which must be the key or start with `<key>_`.
+
+| `derive.format` | Source shape | Used for |
+|---|---|---|
+| `nextstrain_counts` | `location`, `clade`, `date`, `sequences` (counts per day) | SARS-CoV-2 |
+| `nextstrain_metadata` | one row per sequence: `date`, `country`, a subtype column (`subtype_column`, default `clade`) | RSV-A, RSV-B |
+| `flunet` | WHO FluNet, one column per subtype, one row per country, week and surveillance system | influenza |
+
+Further options: `pathogen` (required except for `flunet`), `subtype_system` and `source` (defaults per
+format), `subtype_fallback` (subtype of a sequence without one, e.g. `A` for the RSV-A file) and `host`
+(`nextstrain_metadata` only, default `human`). Sources with the same `pathogen`, `subtype_system` and
+`source` share one total, so their shares add up to 1 together (the RSV-A and RSV-B files); counts of
+different sources are never added up. Another virus whose data come in one of these formats (e.g.
+Nextstrain's mpox or dengue metadata) is added as one more source, without code; a new format needs
+one adapter function in `tasks/circulation.py`.
+
+The table has one row per ISO week, country, pathogen and subtype: `week_start` (Monday), `iso_year`,
+`iso_week`, `country`, `country_code` (ISO 3166-1 alpha-3, empty where there is none), `pathogen`,
+`subtype_system`, `subtype`, `count`, `total` and `share` (`count / total`), and `source`.
 
 ## Downloads and MariaDB writes
 
+- `download_file` stores a gzip file decompressed (e.g. Nextstrain's `.tsv.gz`), so the raw object is
+  the plain table its `lakefs_object_path` names.
 - `download_file` detects a Git LFS pointer (`raw.githubusercontent.com` returns only that for LFS
   files), fetches the real file from `media.githubusercontent.com`, and verifies size and sha256
   against the pointer. A pointer is never kept; unresolvable pointers raise an error.
@@ -121,7 +157,7 @@ processed FDO are uploaded to `data-processed` and committed together. Notes:
 
 ## Configured datasets
 
-All sources are public RKI GitHub repos, the WHO FluMart API or the Open-Meteo API. Each dataset gets a deployment named `download__<key>`. All run nightly at 01:00 except where the schedule column says otherwise.
+All sources are public RKI GitHub repos, the WHO FluMart API, the Open-Meteo API or Nextstrain. Each dataset gets a deployment named `download__<key>`. All run nightly at 01:00 except where the schedule column says otherwise.
 
 | Key | Source | lakeFS path | Schedule |
 |---|---|---|---|
@@ -141,6 +177,7 @@ All sources are public RKI GitHub repos, the WHO FluMart API or the Open-Meteo A
 | `who_flunet_germany` | WHO FluNet (FluMart API) | `incidence/influenza/WHO__flunet_germany.csv` | nightly |
 | `who_fluid_germany` | WHO fluID (FluMart API) | `surveillance/respiratory/WHO__fluid_germany.csv` | nightly |
 | `kvis_vaccination_rates` (two files, one dataset) | RKI KV-Impfsurveillance | `vaccination/routine/RKI__kvis_vaccination_rates_adults.tsv` and `..._children.tsv` | weekly, Mon 03:00 |
+| `circulating_subtypes` (four files and a derived table, one dataset) | Nextstrain (SARS-CoV-2 clade counts, RSV-A and RSV-B metadata), WHO FluNet (all countries) | `circulation/{covid,influenza,rsv}/...` | weekly, Mon 04:00 |
 
 ## CI
 

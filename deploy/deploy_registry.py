@@ -53,7 +53,7 @@ ENTRY_KEYS = {
 }
 SOURCE_KEYS = {
     "name", "source_url", "lakefs_object_path", "mariadb_table", "display_name", "description",
-    "source_delimiter", "source_skiprows",
+    "source_delimiter", "source_skiprows", "source_low_memory", "qid_seed", "component_name", "derive",
 }
 # Categories of the catalog: the first part of ``lakefs_object_path``, and the second part where there is one.
 # A new category is added here, in the pull request that needs it.
@@ -63,6 +63,7 @@ CATEGORIES = {
     "wastewater": set(),
     "vaccination": {"routine"},
     "climate": {"temperature"},
+    "circulation": {"covid", "influenza", "rsv"},
 }
 _KEY = re.compile(r"[a-z][a-z0-9_]*")
 _OBJECT_FILE = re.compile(r"[A-Za-z0-9-]+__[a-z0-9_]+\.(csv|tsv)")  # PROVIDER__name.csv or .tsv
@@ -127,6 +128,9 @@ def check_entry(dataset_key: str, config: dict, parameters: dict) -> list[str]:
             if unknown:
                 problems.append(f"{label}: unknown key(s): {', '.join(unknown)}")
             problems += [f"{label}: {m}" for m in _source_problems(dataset_key, source, collection=True)]
+        derived = parameters.get("derived_table")
+        if derived is not None and not (derived == dataset_key or str(derived).startswith(f"{dataset_key}_")):
+            problems.append(f"derived_table must be '{dataset_key}' or start with '{dataset_key}_', got {derived!r}")
     else:
         problems += _source_problems(dataset_key, parameters, collection=False)
     return problems
@@ -168,7 +172,7 @@ def _qids(parameters: dict) -> list[str]:
     if "sources" in parameters:
         if seed is None:
             return []
-        raw = [mint_qid(source["source_url"]) + "-raw" for source in parameters["sources"]]
+        raw = [mint_qid(source["source_url"], source.get("qid_seed")) + "-raw" for source in parameters["sources"]]
         return [mint_qid(parameters["sources"][0]["source_url"], seed), *raw]
     source_url = parameters["source_url"]
     if not isinstance(source_url, str):
@@ -384,7 +388,7 @@ def _validate_dataset_config(
                 "(each source names its own)."
             )
         try:
-            _validate_sources(merged_parameters["sources"])
+            _validate_sources(merged_parameters["sources"], merged_parameters.get("derived_table"))
         except ValueError as exc:
             raise ValueError(f"Dataset '{dataset_key}': {exc}") from exc
     elif "dataset_url" in merged_parameters:
