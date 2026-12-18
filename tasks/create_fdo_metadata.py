@@ -6,6 +6,7 @@ from pathlib import Path
 
 from prefect import task
 
+from tasks._revision import software_agent
 from tasks._sharding import shard_qid
 
 
@@ -142,6 +143,7 @@ def create_fdo_metadata(
         "provenance": {
             "prov:generatedAtTime": now,
             "prov:wasAttributedTo": "EPISERVE Consortium dataset downloader",
+            **software_agent(),
             "source_changed_at": source_changed_at or now,
         },
     }
@@ -251,6 +253,7 @@ def create_collection_fdo(
         "provenance": {
             "prov:generatedAtTime": now,
             "prov:wasAttributedTo": "EPISERVE Consortium dataset downloader",
+            **software_agent(),
             "prov:wasDerivedFrom": [
                 {"@id": raw["@id"], "prov:hadPrimarySource": raw["profile"]["url"]} for raw in raw_fdos
             ],

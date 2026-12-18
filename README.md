@@ -66,6 +66,10 @@ month). `schedule: none` (or an empty `schedule:`) deploys the dataset without a
 former `run_daily` flag was replaced by `schedule`. Note that deploying with `none` does not remove a
 schedule that an already deployed dataset has; that has to be done in Prefect.
 
+## Code version in the records
+
+Every FDO names the code that wrote it: `provenance.prov:wasAssociatedWith` with the git commit of this repository (`schema:softwareVersion`, `tasks/_revision.py`). Prefect runs the flows from a clone, so this is the commit that actually ran. The entry is left out if the commit cannot be read.
+
 ## Datasets with several source files
 
 A dataset can consist of several source files that are published as **one** dataset (one QID, one
