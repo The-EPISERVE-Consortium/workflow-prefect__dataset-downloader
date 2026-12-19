@@ -186,6 +186,8 @@ All sources are public RKI GitHub repos, the WHO FluMart API, the Open-Meteo API
 | `hospital_bed_occupancy` (two files, one dataset) | RKI Krankenhaus-Bettenbelegung | `surveillance/hospital/RKI__hospital_bed_occupancy_germany.csv` and `..._states.csv` | nightly |
 | `emergency_dept_length_of_stay` | RKI / AKTIN Aufenthaltsdauer in Notaufnahmen | `surveillance/emergency_dept/RKI__emergency_dept_length_of_stay.csv` | nightly |
 | `excess_mortality` | RKI Übersterblichkeitsbericht | `surveillance/mortality/RKI__excess_mortality.tsv` | nightly |
+| `covid_are_consultation_incidence` | RKI COVID-ARE-Konsultationsinzidenz | `incidence/covid/RKI__covid_are_consultation_incidence.csv` | nightly |
+| `covid_deaths` (three files, one dataset) | RKI COVID-19-Todesfälle | `surveillance/mortality/RKI__covid_deaths_germany.csv`, `..._states.csv`, `..._age_groups.csv` | nightly |
 
 ## CI
 

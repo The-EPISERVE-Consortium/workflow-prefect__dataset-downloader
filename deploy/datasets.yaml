@@ -341,3 +341,36 @@ datasets:
       source_url: https://raw.githubusercontent.com/robert-koch-institut/Daten_des_Uebersterblichkeitsberichts/refs/heads/main/daten_uebersterblichkeitsbericht.tsv
       lakefs_object_path: surveillance/mortality/RKI__excess_mortality.tsv
       mariadb_table: excess_mortality
+  covid_are_consultation_incidence:
+    enabled: true
+    display_name: COVID-19 Acute Respiratory Illness Consultation Incidence
+    description: Weekly consultation incidence for COVID-19 with acute respiratory illness in Germany, by calendar week and age group.
+    license_id: cc-by
+    attribution: "Robert Koch-Institut (RKI), COVID-ARE-Konsultationsinzidenz, licensed under CC BY 4.0."
+    deployment_name: download__covid_are_consultation_incidence
+    parameters:
+      source_url: https://raw.githubusercontent.com/robert-koch-institut/COVID-ARE-Konsultationsinzidenz/refs/heads/main/COVID-ARE-Konsultationsinzidenz.csv
+      lakefs_object_path: incidence/covid/RKI__covid_are_consultation_incidence.csv
+      mariadb_table: covid_are_consultation_incidence
+  covid_deaths:
+    enabled: true
+    display_name: COVID-19 Deaths in Germany
+    description: COVID-19 deaths in Germany, nationally, by federal state and by age group.
+    license_id: cc-by
+    attribution: "Robert Koch-Institut (RKI), COVID-19-Todesfälle in Deutschland, licensed under CC BY 4.0."
+    qid_seed: covid_deaths
+    deployment_name: download__covid_deaths
+    parameters:
+      sources:
+        - name: covid_deaths_germany
+          source_url: https://raw.githubusercontent.com/robert-koch-institut/COVID-19-Todesfaelle_in_Deutschland/refs/heads/main/COVID-19-Todesfaelle_Deutschland.csv
+          lakefs_object_path: surveillance/mortality/RKI__covid_deaths_germany.csv
+          mariadb_table: covid_deaths_germany
+        - name: covid_deaths_states
+          source_url: https://raw.githubusercontent.com/robert-koch-institut/COVID-19-Todesfaelle_in_Deutschland/refs/heads/main/COVID-19-Todesfaelle_Bundeslaender.csv
+          lakefs_object_path: surveillance/mortality/RKI__covid_deaths_states.csv
+          mariadb_table: covid_deaths_states
+        - name: covid_deaths_age_groups
+          source_url: https://raw.githubusercontent.com/robert-koch-institut/COVID-19-Todesfaelle_in_Deutschland/refs/heads/main/COVID-19-Todesfaelle_Altersgruppen.csv
+          lakefs_object_path: surveillance/mortality/RKI__covid_deaths_age_groups.csv
+          mariadb_table: covid_deaths_age_groups
