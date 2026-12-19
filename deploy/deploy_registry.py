@@ -59,7 +59,7 @@ SOURCE_KEYS = {
 # A new category is added here, in the pull request that needs it.
 CATEGORIES = {
     "incidence": {"influenza", "covid", "rsv", "respiratory"},
-    "surveillance": {"hospital", "emergency_dept", "respiratory"},
+    "surveillance": {"hospital", "emergency_dept", "respiratory", "mortality"},
     "wastewater": set(),
     "vaccination": {"routine"},
     "climate": {"temperature"},

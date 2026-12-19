@@ -182,6 +182,10 @@ All sources are public RKI GitHub repos, the WHO FluMart API, the Open-Meteo API
 | `who_fluid_germany` | WHO fluID (FluMart API) | `surveillance/respiratory/WHO__fluid_germany.csv` | nightly |
 | `kvis_vaccination_rates` (two files, one dataset) | RKI KV-Impfsurveillance | `vaccination/routine/RKI__kvis_vaccination_rates_adults.tsv` and `..._children.tsv` | weekly, Mon 03:00 |
 | `circulating_subtypes` (four files and a derived table, one dataset) | Nextstrain (SARS-CoV-2 clade counts, RSV-A and RSV-B metadata), WHO FluNet (all countries) | `circulation/{covid,influenza,rsv}/...` | weekly, Mon 04:00 |
+| `intensive_care_capacity` (two files, one dataset) | RKI Intensivkapazitäten (DIVI-Intensivregister) | `surveillance/hospital/RKI__intensive_care_capacity_germany.csv` and `..._states.csv` | nightly |
+| `hospital_bed_occupancy` (two files, one dataset) | RKI Krankenhaus-Bettenbelegung | `surveillance/hospital/RKI__hospital_bed_occupancy_germany.csv` and `..._states.csv` | nightly |
+| `emergency_dept_length_of_stay` | RKI / AKTIN Aufenthaltsdauer in Notaufnahmen | `surveillance/emergency_dept/RKI__emergency_dept_length_of_stay.csv` | nightly |
+| `excess_mortality` | RKI Übersterblichkeitsbericht | `surveillance/mortality/RKI__excess_mortality.tsv` | nightly |
 
 ## CI
 
