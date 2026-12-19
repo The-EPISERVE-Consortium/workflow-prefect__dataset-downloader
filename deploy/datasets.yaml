@@ -283,3 +283,61 @@ datasets:
             format: nextstrain_metadata
             pathogen: RSV
             subtype_fallback: B
+  intensive_care_capacity:
+    enabled: true
+    display_name: Intensive Care Capacity and Occupancy (DIVI-Intensivregister)
+    description: Daily occupied and free intensive care beds in Germany, nationally and by federal state, for adults and children.
+    license_id: cc-by
+    attribution: "Robert Koch-Institut (RKI), Intensivkapazitäten und Intensivbettenbelegung in Deutschland, licensed under CC BY 4.0."
+    qid_seed: intensive_care_capacity
+    deployment_name: download__intensive_care_capacity
+    parameters:
+      sources:
+        - name: intensive_care_capacity_germany
+          source_url: https://raw.githubusercontent.com/robert-koch-institut/Intensivkapazitaeten_und_Intensivbettenbelegung_in_Deutschland/refs/heads/main/Intensivregister_Deutschland_Kapazitaeten.csv
+          lakefs_object_path: surveillance/hospital/RKI__intensive_care_capacity_germany.csv
+          mariadb_table: intensive_care_capacity_germany
+        - name: intensive_care_capacity_states
+          source_url: https://raw.githubusercontent.com/robert-koch-institut/Intensivkapazitaeten_und_Intensivbettenbelegung_in_Deutschland/refs/heads/main/Intensivregister_Bundeslaender_Kapazitaeten.csv
+          lakefs_object_path: surveillance/hospital/RKI__intensive_care_capacity_states.csv
+          mariadb_table: intensive_care_capacity_states
+  hospital_bed_occupancy:
+    enabled: true
+    display_name: General Ward Bed Occupancy
+    description: Daily occupied and operable hospital beds on general wards in Germany, nationally and by federal state.
+    license_id: cc-by
+    attribution: "Robert Koch-Institut (RKI), Krankenhaus-Bettenbelegung in Deutschland, licensed under CC BY 4.0."
+    qid_seed: hospital_bed_occupancy
+    deployment_name: download__hospital_bed_occupancy
+    parameters:
+      sources:
+        - name: hospital_bed_occupancy_germany
+          source_url: https://raw.githubusercontent.com/robert-koch-institut/Krankenhaus-Bettenbelegung_in_Deutschland/refs/heads/main/Krankenhaus-Bettenbelegung_Deutschland.csv
+          lakefs_object_path: surveillance/hospital/RKI__hospital_bed_occupancy_germany.csv
+          mariadb_table: hospital_bed_occupancy_germany
+        - name: hospital_bed_occupancy_states
+          source_url: https://raw.githubusercontent.com/robert-koch-institut/Krankenhaus-Bettenbelegung_in_Deutschland/refs/heads/main/Krankenhaus-Bettenbelegung_Bundeslaender.csv
+          lakefs_object_path: surveillance/hospital/RKI__hospital_bed_occupancy_states.csv
+          mariadb_table: hospital_bed_occupancy_states
+  emergency_dept_length_of_stay:
+    enabled: true
+    display_name: Emergency Department Length of Stay (AKTIN)
+    description: Weekly mean length of stay in emergency departments of the AKTIN registry, with a reference value and the difference to it.
+    license_id: cc-by
+    attribution: "Robert Koch-Institut (RKI) and AKTIN, AKTIN-Daten zur Aufenthaltsdauer in Notaufnahmen, licensed under CC BY 4.0."
+    deployment_name: download__emergency_dept_length_of_stay
+    parameters:
+      source_url: https://raw.githubusercontent.com/robert-koch-institut/AKTIN_Daten_zur_Aufenthaltsdauer_in_Notaufnahmen/refs/heads/main/Notaufnahme_Aufenthaltsdauer.csv
+      lakefs_object_path: surveillance/emergency_dept/RKI__emergency_dept_length_of_stay.csv
+      mariadb_table: emergency_dept_length_of_stay
+  excess_mortality:
+    enabled: true
+    display_name: Excess Mortality in Germany
+    description: Weekly observed and expected deaths with z-score, nationally, by federal state and by age group. Recent weeks are extrapolated.
+    license_id: cc-by
+    attribution: "Robert Koch-Institut (RKI), Daten des Übersterblichkeitsberichts, licensed under CC BY 4.0."
+    deployment_name: download__excess_mortality
+    parameters:
+      source_url: https://raw.githubusercontent.com/robert-koch-institut/Daten_des_Uebersterblichkeitsberichts/refs/heads/main/daten_uebersterblichkeitsbericht.tsv
+      lakefs_object_path: surveillance/mortality/RKI__excess_mortality.tsv
+      mariadb_table: excess_mortality
