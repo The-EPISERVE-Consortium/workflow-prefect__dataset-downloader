@@ -234,7 +234,8 @@ def create_collection_fdo(
             "immutable": False,
             "modified": now,
             "fdo:hasComponent": [
-                {"@id": f"components/{comp['componentId']}", "componentId": comp["componentId"], "mediaType": parquet_type}
+                {"@id": f"components/{comp['componentId']}", "componentId": comp["componentId"], "mediaType": parquet_type,
+                 **({"tableSchema": comp["table_schema"]} if comp.get("table_schema") else {})}
                 for comp in components
             ],
         },

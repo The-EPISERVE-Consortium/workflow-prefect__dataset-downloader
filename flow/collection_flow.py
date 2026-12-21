@@ -8,12 +8,13 @@ from prefect import flow
 from flow.dataset_flow import _resolve_delimiter, _validate_required_parameters
 from tasks import circulation
 from tasks.commit_to_lakefs import commit_to_lakefs
-from tasks.convert_to_parquet import publish_collection, write_parquet_component
-from tasks.create_fdo_metadata import create_collection_fdo, create_fdo_metadata
+from tasks.convert_to_parquet import previous_table_schemas, publish_collection, write_parquet_component
+from tasks.create_fdo_metadata import create_collection_fdo, create_fdo_metadata, mint_qid
 from tasks.detect_content_change import resolve_source_changed_at
 from tasks.download_tsv import download_file
 from tasks.save_locally import parse_dataset
 from tasks.store_to_mariadb import store_to_mariadb
+from tasks.table_schema import load_table_schema, schema_file_exists
 
 # The processed repository is always written on `main` (as run_dataset does); `lakefs_branch` is the raw branch.
 PROCESSED_BRANCH = "main"
@@ -136,6 +137,16 @@ def run_dataset_collection(
     raw_fdos: list[dict] = []
     components: list[dict] = []
     derived_counts = []
+    previous = {}
+    if any(source.get("table_schema") for source in sources):
+        previous = previous_table_schemas(lakefs_processed_repo, PROCESSED_BRANCH,
+                                          mint_qid(sources[0]["source_url"], qid_seed))
+
+    def described(kind: str | None, url: str, name: str) -> dict:
+        if not kind:
+            return {}
+        return {"table_schema": load_table_schema(kind, url, name), "previous": previous.get(f"{name}.parquet")}
+
     with tempfile.TemporaryDirectory() as tmp:
         for source, delimiter in zip(sources, delimiters):
             object_path = source["lakefs_object_path"]
@@ -153,7 +164,10 @@ def run_dataset_collection(
 
             df = parse_dataset(local_path, delimiter, source.get("source_skiprows", 0), source.get("source_low_memory", True))
             store_to_mariadb(df, source["mariadb_table"], mariadb_database, None)
-            components.append(write_parquet_component(df, source["source_url"], tmp, component_name(source)))
+            name = component_name(source)
+            components.append(write_parquet_component(
+                df, source["source_url"], tmp, name,
+                **described(source.get("table_schema"), source["source_url"], name)))
             raw_fdos.append(raw_fdo)
             if "derive" in source:
                 derived_counts.append(circulation.counts(df, source["derive"]))
@@ -163,7 +177,10 @@ def run_dataset_collection(
             derived = circulation.shares(derived_counts)
             store_to_mariadb(derived, derived_table, mariadb_database, None)
             # The derived table comes first: it is what the dataset is for.
-            components.insert(0, write_parquet_component(derived, f"{derived_table}.parquet", tmp, derived_table))
+            kind = "file" if schema_file_exists(derived_table) else None
+            components.insert(0, write_parquet_component(
+                derived, f"{derived_table}.parquet", tmp, derived_table,
+                **described(kind, f"{derived_table}.parquet", derived_table)))
 
         fdo = create_collection_fdo(
             dataset_name, raw_fdos, components, lakefs_processed_repo, PROCESSED_BRANCH, qid_seed,

@@ -53,8 +53,10 @@ ENTRY_KEYS = {
 }
 SOURCE_KEYS = {
     "name", "source_url", "lakefs_object_path", "mariadb_table", "display_name", "description",
-    "source_delimiter", "source_skiprows", "source_low_memory", "qid_seed", "component_name", "derive",
+    "source_delimiter", "source_skiprows", "source_low_memory", "qid_seed", "component_name", "derive", "table_schema",
 }
+# Where the column descriptions of a source come from (tasks/table_schema.py).
+TABLE_SCHEMA_KINDS = ("rki", "who", "file")
 # Categories of the catalog: the first part of ``lakefs_object_path``, and the second part where there is one.
 # A new category is added here, in the pull request that needs it.
 CATEGORIES = {
@@ -149,6 +151,9 @@ def _is_https_url(value: object) -> bool:
 
 def _source_problems(dataset_key: str, source: dict, *, collection: bool) -> list[str]:
     problems = []
+    kind = source.get("table_schema")
+    if kind is not None and kind not in TABLE_SCHEMA_KINDS:
+        problems.append(f"table_schema must be one of {', '.join(TABLE_SCHEMA_KINDS)}, got {kind!r}")
     url = source.get("source_url")
     if not _is_https_url(url):
         problems.append(f"source_url must be an https:// URL with a hostname, got {url!r}")

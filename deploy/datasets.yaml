@@ -15,6 +15,7 @@ datasets:
     deployment_name: download__grippeweb
     parameters:
       source_url: https://raw.githubusercontent.com/robert-koch-institut/GrippeWeb_Daten_des_Wochenberichts/refs/heads/main/GrippeWeb_Daten_des_Wochenberichts.tsv
+      table_schema: rki
       lakefs_object_path: incidence/influenza/RKI__grippeweb.tsv
       mariadb_table: grippeweb
   influenza_cases_germany:
@@ -26,6 +27,7 @@ datasets:
     deployment_name: download__influenza_cases_germany
     parameters:
       source_url: https://raw.githubusercontent.com/robert-koch-institut/Influenzafaelle_in_Deutschland/refs/heads/main/IfSG_Influenzafaelle.tsv
+      table_schema: rki
       lakefs_object_path: incidence/influenza/RKI__influenza_cases_germany.tsv
       mariadb_table: influenza_cases_germany
   corona_incidence_germany:
@@ -37,6 +39,7 @@ datasets:
     deployment_name: download__corona_incidence_germany
     parameters:
       source_url: https://raw.githubusercontent.com/robert-koch-institut/COVID-19_7-Tage-Inzidenz_in_Deutschland/refs/heads/main/COVID-19-Faelle_7-Tage-Inzidenz_Deutschland.csv
+      table_schema: rki
       lakefs_object_path: incidence/covid/RKI__covid_germany.csv
       mariadb_table: corona_incidence_germany
   corona_incidence_states:
@@ -48,6 +51,7 @@ datasets:
     deployment_name: download__corona_incidence_states
     parameters:
       source_url: https://raw.githubusercontent.com/robert-koch-institut/COVID-19_7-Tage-Inzidenz_in_Deutschland/refs/heads/main/COVID-19-Faelle_7-Tage-Inzidenz_Bundeslaender.csv
+      table_schema: rki
       lakefs_object_path: incidence/covid/RKI__covid_states.csv
       mariadb_table: corona_incidence_states
   rsv_cases_germany:
@@ -59,6 +63,7 @@ datasets:
     deployment_name: download__rsv_cases_germany
     parameters:
       source_url: https://raw.githubusercontent.com/robert-koch-institut/Respiratorische_Synzytialvirusfaelle_in_Deutschland/refs/heads/main/IfSG_RSVfaelle.tsv
+      table_schema: rki
       lakefs_object_path: incidence/rsv/RKI__rsv_cases_germany.tsv
       mariadb_table: rsv_cases_germany
   are_consultation_incidence:
@@ -70,6 +75,7 @@ datasets:
     deployment_name: download__are_consultation_incidence
     parameters:
       source_url: https://raw.githubusercontent.com/robert-koch-institut/ARE-Konsultationsinzidenz/refs/heads/main/ARE-Konsultationsinzidenz.tsv
+      table_schema: rki
       lakefs_object_path: incidence/respiratory/RKI__are_consultation_incidence.tsv
       mariadb_table: are_consultation_incidence
   wastewater_surveillance_aggregate:
@@ -81,6 +87,7 @@ datasets:
     deployment_name: download__wastewater_surveillance_aggregate
     parameters:
       source_url: https://raw.githubusercontent.com/robert-koch-institut/Abwassersurveillance_AMELAG/refs/heads/main/amelag_aggregierte_kurve.tsv
+      table_schema: rki
       lakefs_object_path: wastewater/RKI__wastewater_surveillance_aggregate.tsv
       mariadb_table: wastewater_surveillance_aggregate
   wastewater_surveillance_stations:
@@ -92,6 +99,7 @@ datasets:
     deployment_name: download__wastewater_surveillance_stations
     parameters:
       source_url: https://raw.githubusercontent.com/robert-koch-institut/Abwassersurveillance_AMELAG/refs/heads/main/amelag_einzelstandorte.tsv
+      table_schema: rki
       lakefs_object_path: wastewater/RKI__wastewater_surveillance_stations.tsv
       mariadb_table: wastewater_surveillance_stations
   notaufnahme_surveillance:
@@ -103,6 +111,7 @@ datasets:
     deployment_name: download__notaufnahme_surveillance
     parameters:
       source_url: https://raw.githubusercontent.com/robert-koch-institut/Daten_der_Notaufnahmesurveillance/refs/heads/main/Notaufnahmesurveillance_Zeitreihen_Syndrome.tsv
+      table_schema: rki
       lakefs_object_path: surveillance/emergency_dept/RKI__notaufnahme_surveillance.tsv
       mariadb_table: notaufnahme_surveillance
   sari_hospitalization_incidence:
@@ -114,6 +123,7 @@ datasets:
     deployment_name: download__sari_hospitalization_incidence
     parameters:
       source_url: https://raw.githubusercontent.com/robert-koch-institut/SARI-Hospitalisierungsinzidenz/refs/heads/main/SARI-Hospitalisierungsinzidenz.tsv
+      table_schema: rki
       lakefs_object_path: surveillance/hospital/RKI__sari_hospitalization_incidence.tsv
       mariadb_table: sari_hospitalization_incidence
   covid_hospitalizations:
@@ -125,6 +135,7 @@ datasets:
     deployment_name: download__covid_hospitalizations
     parameters:
       source_url: https://raw.githubusercontent.com/robert-koch-institut/COVID-19-Hospitalisierungen_in_Deutschland/refs/heads/main/Aktuell_Deutschland_adjustierte-COVID-19-Hospitalisierungen.csv
+      table_schema: rki
       lakefs_object_path: surveillance/hospital/RKI__covid_hospitalizations.csv
       mariadb_table: covid_hospitalizations
   weather_berlin_daily:
@@ -137,6 +148,7 @@ datasets:
     deployment_name: download__weather_berlin_daily
     parameters:
       source_url: "https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean&past_days=10&format=csv&timezone=Europe%2FBerlin"
+      table_schema: file
       source_skiprows: 3
       lakefs_object_path: climate/temperature/open-meteo__weather_berlin_daily.csv
       lakefs_commit_message: new version from Open-Meteo
@@ -152,6 +164,7 @@ datasets:
     deployment_name: download__weather_berlin_hourly
     parameters:
       source_url: "https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&hourly=temperature_2m,relative_humidity_2m,precipitation&past_days=3&format=csv&timezone=Europe%2FBerlin"
+      table_schema: file
       source_skiprows: 3
       lakefs_object_path: climate/temperature/open-meteo__weather_berlin_hourly.csv
       lakefs_commit_message: new version from Open-Meteo
@@ -166,6 +179,7 @@ datasets:
     deployment_name: download__who_flunet_germany
     parameters:
       source_url: "https://xmart-api-public.who.int/FLUMART/VIW_FNT?$format=csv&$filter=ISO2%20eq%20%27DE%27"
+      table_schema: who
       lakefs_object_path: incidence/influenza/WHO__flunet_germany.csv
       lakefs_commit_message: new version from WHO FluMart API
       mariadb_table: who_flunet_germany
@@ -178,6 +192,7 @@ datasets:
     deployment_name: download__who_fluid_germany
     parameters:
       source_url: "https://xmart-api-public.who.int/FLUMART/VIW_FID_EPI?$format=csv&$filter=COUNTRY_AREA_TERRITORY%20eq%20%27Germany%27"
+      table_schema: who
       lakefs_object_path: surveillance/respiratory/WHO__fluid_germany.csv
       lakefs_commit_message: new version from WHO FluMart API
       mariadb_table: who_fluid_germany
@@ -207,12 +222,14 @@ datasets:
           display_name: "KV-Impfsurveillance Vaccination Rates: Adults"
           description: Vaccination rates (Impfquoten) for vaccinations of adults and elderly people in Germany (influenza, pneumococcal, herpes zoster, pertussis, FSME and COVID-19), by reporting period, target group, age group, vaccination status and district. Calculated from billing data of the statutory health insurance physicians (KV-Impfsurveillance).
           source_url: https://raw.githubusercontent.com/robert-koch-institut/Inanspruchnahme_von_Routineimpfungen_in_Deutschland-Ergebnisse_aus_der_KV-Impfsurveillance/refs/heads/main/KVIS_Impfquoten_Erwachsene.tsv
+          table_schema: rki
           lakefs_object_path: vaccination/routine/RKI__kvis_vaccination_rates_adults.tsv
           mariadb_table: kvis_vaccination_rates_adults
         - name: kvis_vaccination_rates_children
           display_name: "KV-Impfsurveillance Vaccination Rates: Children"
           description: Vaccination rates (Impfquoten) for childhood vaccinations in Germany (16 vaccines), by birth year, age group, vaccination status and district. Calculated from billing data of the statutory health insurance physicians (KV-Impfsurveillance). The source file is stored in Git LFS and is resolved through media.githubusercontent.com.
           source_url: https://raw.githubusercontent.com/robert-koch-institut/Inanspruchnahme_von_Routineimpfungen_in_Deutschland-Ergebnisse_aus_der_KV-Impfsurveillance/refs/heads/main/KVIS_Impfquoten_Kinder.tsv
+          table_schema: rki
           lakefs_object_path: vaccination/routine/RKI__kvis_vaccination_rates_children.tsv
           mariadb_table: kvis_vaccination_rates_children
   circulating_subtypes:
@@ -241,6 +258,7 @@ datasets:
           display_name: "Nextstrain SARS-CoV-2 Clade Counts"
           description: Number of open SARS-CoV-2 sequences per country, Nextstrain clade and collection day, as used by the Nextstrain variant forecasts (forecasts-ncov, open data).
           source_url: https://data.nextstrain.org/files/workflows/forecasts-ncov/open/nextstrain_clades/global.tsv.gz
+          table_schema: file
           lakefs_object_path: circulation/covid/NEXTSTRAIN__sarscov2_clade_counts.tsv
           mariadb_table: circulating_subtypes_sarscov2_clade_counts
           qid_seed: circulating_subtypes_sarscov2_clade_counts
@@ -252,6 +270,7 @@ datasets:
           display_name: "WHO FluNet Weekly Laboratory Surveillance, All Countries"
           description: Weekly WHO FluNet virological surveillance of all reporting countries since 1995, with influenza detections by subtype and lineage, one row per country, week and surveillance system.
           source_url: "https://xmart-api-public.who.int/FLUMART/VIW_FNT?$format=csv"
+          table_schema: who
           lakefs_object_path: circulation/influenza/WHO__flunet_global.csv
           mariadb_table: circulating_subtypes_flunet
           qid_seed: circulating_subtypes_flunet
@@ -295,10 +314,12 @@ datasets:
       sources:
         - name: intensive_care_capacity_germany
           source_url: https://raw.githubusercontent.com/robert-koch-institut/Intensivkapazitaeten_und_Intensivbettenbelegung_in_Deutschland/refs/heads/main/Intensivregister_Deutschland_Kapazitaeten.csv
+          table_schema: rki
           lakefs_object_path: surveillance/hospital/RKI__intensive_care_capacity_germany.csv
           mariadb_table: intensive_care_capacity_germany
         - name: intensive_care_capacity_states
           source_url: https://raw.githubusercontent.com/robert-koch-institut/Intensivkapazitaeten_und_Intensivbettenbelegung_in_Deutschland/refs/heads/main/Intensivregister_Bundeslaender_Kapazitaeten.csv
+          table_schema: rki
           lakefs_object_path: surveillance/hospital/RKI__intensive_care_capacity_states.csv
           mariadb_table: intensive_care_capacity_states
   hospital_bed_occupancy:
@@ -313,10 +334,12 @@ datasets:
       sources:
         - name: hospital_bed_occupancy_germany
           source_url: https://raw.githubusercontent.com/robert-koch-institut/Krankenhaus-Bettenbelegung_in_Deutschland/refs/heads/main/Krankenhaus-Bettenbelegung_Deutschland.csv
+          table_schema: rki
           lakefs_object_path: surveillance/hospital/RKI__hospital_bed_occupancy_germany.csv
           mariadb_table: hospital_bed_occupancy_germany
         - name: hospital_bed_occupancy_states
           source_url: https://raw.githubusercontent.com/robert-koch-institut/Krankenhaus-Bettenbelegung_in_Deutschland/refs/heads/main/Krankenhaus-Bettenbelegung_Bundeslaender.csv
+          table_schema: rki
           lakefs_object_path: surveillance/hospital/RKI__hospital_bed_occupancy_states.csv
           mariadb_table: hospital_bed_occupancy_states
   emergency_dept_length_of_stay:
@@ -328,6 +351,7 @@ datasets:
     deployment_name: download__emergency_dept_length_of_stay
     parameters:
       source_url: https://raw.githubusercontent.com/robert-koch-institut/AKTIN_Daten_zur_Aufenthaltsdauer_in_Notaufnahmen/refs/heads/main/Notaufnahme_Aufenthaltsdauer.csv
+      table_schema: rki
       lakefs_object_path: surveillance/emergency_dept/RKI__emergency_dept_length_of_stay.csv
       mariadb_table: emergency_dept_length_of_stay
   excess_mortality:
@@ -339,6 +363,7 @@ datasets:
     deployment_name: download__excess_mortality
     parameters:
       source_url: https://raw.githubusercontent.com/robert-koch-institut/Daten_des_Uebersterblichkeitsberichts/refs/heads/main/daten_uebersterblichkeitsbericht.tsv
+      table_schema: rki
       lakefs_object_path: surveillance/mortality/RKI__excess_mortality.tsv
       mariadb_table: excess_mortality
   covid_are_consultation_incidence:
@@ -350,6 +375,7 @@ datasets:
     deployment_name: download__covid_are_consultation_incidence
     parameters:
       source_url: https://raw.githubusercontent.com/robert-koch-institut/COVID-ARE-Konsultationsinzidenz/refs/heads/main/COVID-ARE-Konsultationsinzidenz.csv
+      table_schema: rki
       lakefs_object_path: incidence/covid/RKI__covid_are_consultation_incidence.csv
       mariadb_table: covid_are_consultation_incidence
   covid_deaths:
@@ -364,13 +390,16 @@ datasets:
       sources:
         - name: covid_deaths_germany
           source_url: https://raw.githubusercontent.com/robert-koch-institut/COVID-19-Todesfaelle_in_Deutschland/refs/heads/main/COVID-19-Todesfaelle_Deutschland.csv
+          table_schema: rki
           lakefs_object_path: surveillance/mortality/RKI__covid_deaths_germany.csv
           mariadb_table: covid_deaths_germany
         - name: covid_deaths_states
           source_url: https://raw.githubusercontent.com/robert-koch-institut/COVID-19-Todesfaelle_in_Deutschland/refs/heads/main/COVID-19-Todesfaelle_Bundeslaender.csv
+          table_schema: rki
           lakefs_object_path: surveillance/mortality/RKI__covid_deaths_states.csv
           mariadb_table: covid_deaths_states
         - name: covid_deaths_age_groups
           source_url: https://raw.githubusercontent.com/robert-koch-institut/COVID-19-Todesfaelle_in_Deutschland/refs/heads/main/COVID-19-Todesfaelle_Altersgruppen.csv
+          table_schema: rki
           lakefs_object_path: surveillance/mortality/RKI__covid_deaths_age_groups.csv
           mariadb_table: covid_deaths_age_groups

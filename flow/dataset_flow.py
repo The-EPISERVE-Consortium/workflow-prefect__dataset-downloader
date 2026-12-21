@@ -6,13 +6,14 @@ from pathlib import Path
 from prefect import flow
 
 from tasks.commit_to_lakefs import commit_to_lakefs
-from tasks.convert_to_parquet import convert_to_parquet
-from tasks.create_fdo_metadata import create_fdo_metadata
+from tasks.convert_to_parquet import convert_to_parquet, previous_table_schemas
+from tasks.create_fdo_metadata import create_fdo_metadata, mint_qid
 from tasks.detect_content_change import resolve_source_changed_at
 from tasks.download_tsv import download_file
 from tasks.read_full_table import read_full_table
 from tasks.save_locally import parse_dataset
 from tasks.store_to_mariadb import store_to_mariadb
+from tasks.table_schema import load_table_schema
 
 _EXTENSION_DELIMITERS = {
     ".tsv": "\t",
@@ -89,6 +90,7 @@ def run_dataset(
     license_id: str | None = None,
     attribution: str | None = None,
     qid_seed: str | None = None,
+    table_schema: str | None = None,
 ) -> None:
     """Download a dataset, publish metadata, and load it into storage targets.
 
@@ -113,6 +115,7 @@ def run_dataset(
         qid_seed: Optional explicit QID seed, for datasets whose source URL
             filename is not unique (e.g. the two Open-Meteo weather endpoints,
             both of which resolve to `forecast`).
+        table_schema: Where the column descriptions come from: ``rki``, ``who``, ``file`` or None.
 
     Raises:
         ValueError: If required parameters are missing or the delimiter cannot be inferred.
@@ -156,4 +159,11 @@ def run_dataset(
                 f"fewer than the {len(df)} just written -- refusing to publish a truncated dataset."
             )
 
-    convert_to_parquet(publish_df, fdo, source_url, lakefs_processed_repo, qid_seed=qid_seed)
+    described = {}
+    if table_schema:
+        component = Path(source_url.split("?")[0]).stem + ".parquet"
+        previous = previous_table_schemas(lakefs_processed_repo, "main", mint_qid(source_url, qid_seed))
+        described = {"table_schema": load_table_schema(table_schema, source_url, dataset_name),
+                     "previous": previous.get(component)}
+
+    convert_to_parquet(publish_df, fdo, source_url, lakefs_processed_repo, qid_seed=qid_seed, **described)

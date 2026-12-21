@@ -1,0 +1,26 @@
+{
+  "source": "schemas/weather_berlin_hourly.json",
+  "language": "en",
+  "fields": [
+    {
+      "name": "time",
+      "type": "datetime",
+      "description": "Hour (local time, Europe/Berlin, without offset)"
+    },
+    {
+      "name": "temperature_2m (°C)",
+      "type": "number",
+      "description": "Air temperature 2 m above ground at the hour, in degrees Celsius"
+    },
+    {
+      "name": "relative_humidity_2m (%)",
+      "type": "integer",
+      "description": "Relative humidity 2 m above ground at the hour, in percent"
+    },
+    {
+      "name": "precipitation (mm)",
+      "type": "number",
+      "description": "Sum of rain, showers and snow (water equivalent) of the preceding hour, in millimetres"
+    }
+  ]
+}

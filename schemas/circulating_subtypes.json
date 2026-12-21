@@ -1,0 +1,66 @@
+{
+  "source": "schemas/circulating_subtypes.json",
+  "language": "en",
+  "fields": [
+    {
+      "name": "week_start",
+      "type": "date",
+      "description": "Monday of the week"
+    },
+    {
+      "name": "iso_year",
+      "type": "integer",
+      "description": "ISO 8601 year of the week"
+    },
+    {
+      "name": "iso_week",
+      "type": "integer",
+      "description": "ISO 8601 week number"
+    },
+    {
+      "name": "country",
+      "type": "string",
+      "description": "Country name"
+    },
+    {
+      "name": "country_code",
+      "type": "string",
+      "description": "ISO 3166-1 alpha-3 country code; empty if the source name matches no country"
+    },
+    {
+      "name": "pathogen",
+      "type": "string",
+      "description": "Pathogen, for example Influenza, SARS-CoV-2 or RSV"
+    },
+    {
+      "name": "subtype_system",
+      "type": "string",
+      "description": "Classification the subtype belongs to, for example flunet_subtype"
+    },
+    {
+      "name": "subtype",
+      "type": "string",
+      "description": "Subtype, lineage or clade in that classification"
+    },
+    {
+      "name": "count",
+      "type": "integer",
+      "description": "Detections or sequences of this subtype in the week"
+    },
+    {
+      "name": "total",
+      "type": "integer",
+      "description": "Sum of count over all subtypes with the same week, country, pathogen, subtype system and source"
+    },
+    {
+      "name": "share",
+      "type": "number",
+      "description": "count divided by total, rounded to four decimals"
+    },
+    {
+      "name": "source",
+      "type": "string",
+      "description": "Source of the counts; counts of different sources are never added up"
+    }
+  ]
+}
