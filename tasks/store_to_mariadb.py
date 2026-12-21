@@ -12,7 +12,9 @@ from tasks._mariadb import connect
 _BATCH_ROWS = 50_000
 
 
-@task
+# Three tries, a minute apart: the database can be unreachable for a short while, and a replaced table is
+# dropped before it is refilled.
+@task(retries=2, retry_delay_seconds=60)
 def store_to_mariadb(df, table: str, database: str, primary_key: str | None = None) -> None:
     """Write a DataFrame to a MariaDB table.
 

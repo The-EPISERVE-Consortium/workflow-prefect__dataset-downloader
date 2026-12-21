@@ -194,3 +194,8 @@ def test_replace_handles_percent_in_table_name():
 
     sent = _statement_as_pymysql_sends_it(cursor.executemany.call_args.args[0])
     assert "INSERT INTO `share_%` VALUES" in sent
+
+
+def test_a_failed_write_is_retried_after_a_minute():
+    """A replaced table is dropped before it is refilled, so a failed write must not stay failed."""
+    assert (store_to_mariadb.retries, store_to_mariadb.retry_delay_seconds) == (2, 60)
