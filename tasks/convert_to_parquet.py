@@ -8,6 +8,8 @@ import time
 from pathlib import Path
 
 import pandas as pd
+import pyarrow.parquet as pq
+from episerve_specs import component_table_schema
 from prefect import task
 
 from tasks._logging import get_logger
@@ -55,6 +57,34 @@ def _commit_changes(branch, repo: str, branch_name: str, message: str, logger) -
                 raise
 
 
+def _columns(parquet) -> list[tuple[str, str]]:
+    """``(name, Arrow type)`` of the columns of a Parquet file (a path or a file object)."""
+    return [(field.name, str(field.type)) for field in pq.read_schema(parquet)]
+
+
+def _component_schema(name: str, parquet, table_schema: dict | None, previous: dict | None, logger) -> dict | None:
+    """The ``tableSchema`` of a written Parquet file, or None; warnings are logged."""
+    if table_schema is None and previous is None:
+        return None
+    schema, warnings = component_table_schema(table_schema, _columns(parquet), previous)
+    for warning in warnings:
+        logger.warning("%s: %s", name, warning)
+    return schema
+
+
+def previous_table_schemas(lakefs_repo: str, lakefs_branch: str, qid: str) -> dict[str, dict]:
+    """Component name to ``tableSchema`` of the committed processed FDO; empty if it cannot be read."""
+    try:
+        repo = _get_lakefs_repository(lakefs_repo)
+        commit = repo.branch(lakefs_branch).head.id
+        with repo.ref(commit).object(f"{shard_qid(qid)}/{qid.upper()}.fdo.json").reader() as f:
+            fdo = json.loads(f.read())
+        return {c["componentId"]: c["tableSchema"] for c in fdo["kernel"]["fdo:hasComponent"] if "tableSchema" in c}
+    except Exception as exc:
+        get_logger(__name__).info("No previous column descriptions of %s: %s", qid, exc)
+        return {}
+
+
 @task
 def convert_to_parquet(
     df: pd.DataFrame,
@@ -63,11 +93,16 @@ def convert_to_parquet(
     lakefs_repo: str,
     lakefs_branch: str = "main",
     qid_seed: str | None = None,
+    table_schema: dict | None = None,
+    previous: dict | None = None,
 ) -> None:
     """Convert a DataFrame to Parquet and commit it alongside its FDO metadata to the processed lakeFS repo.
 
     ``qid_seed`` must match the value passed to ``create_fdo_metadata`` so the
     processed FDO's QID lines up with the raw one.
+
+    ``table_schema`` is the publisher's description of the columns, ``previous`` the ``tableSchema`` of the
+    committed record, used when the publisher's cannot be read.
     """
     logger = get_logger(__name__)
 
@@ -84,6 +119,8 @@ def convert_to_parquet(
     parquet_bytes = buf.getvalue()
     parquet_size = len(parquet_bytes)
 
+    described = _component_schema(parquet_filename, io.BytesIO(parquet_bytes), table_schema, previous, logger)
+
     raw_qid = fdo_metadata["@id"]
     lakefs_content_url = f"lakefs://{lakefs_repo}/{lakefs_branch}/{parquet_path}"
 
@@ -99,6 +136,7 @@ def convert_to_parquet(
                     "@id": f"components/{parquet_filename}",
                     "componentId": parquet_filename,
                     "mediaType": "application/vnd.apache.parquet",
+                    **({"tableSchema": described} if described else {}),
                 }
             ],
         },
@@ -149,7 +187,8 @@ def convert_to_parquet(
 
 
 @task
-def write_parquet_component(df: pd.DataFrame, source_url: str, directory: str, name: str | None = None) -> dict:
+def write_parquet_component(df: pd.DataFrame, source_url: str, directory: str, name: str | None = None,
+                            table_schema: dict | None = None, previous: dict | None = None) -> dict:
     """Write one source's DataFrame to a local Parquet file, named after the source file.
 
     Writing locally (not to lakeFS) lets a multi-source flow release each DataFrame before the
@@ -161,14 +200,21 @@ def write_parquet_component(df: pd.DataFrame, source_url: str, directory: str, n
         source_url: URL of the source file; its filename stem names the parquet file.
         directory: Local directory to write into.
         name: Optional name of the parquet file (without ``.parquet``), in place of the source file's name.
+        table_schema: The publisher's description of the columns.
+        previous: ``tableSchema`` of the committed record, used when the publisher's cannot be read.
 
     Returns:
-        ``{"componentId": <file name>, "local_path": <path>, "size": <bytes>}``.
+        ``{"componentId": <file name>, "local_path": <path>, "size": <bytes>}``, and ``"table_schema"``
+        when the columns are described.
     """
     name = (name or Path(source_url.split("?")[0]).stem) + ".parquet"
     local_path = os.path.join(directory, name)
     df.to_parquet(local_path, index=False)
-    return {"componentId": name, "local_path": local_path, "size": os.path.getsize(local_path)}
+    component = {"componentId": name, "local_path": local_path, "size": os.path.getsize(local_path)}
+    described = _component_schema(name, local_path, table_schema, previous, get_logger(__name__))
+    if described:
+        component["table_schema"] = described
+    return component
 
 
 @task

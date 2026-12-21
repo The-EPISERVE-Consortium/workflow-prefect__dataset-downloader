@@ -159,6 +159,22 @@ The table has one row per ISO week, country, pathogen and subtype: `week_start` 
 - `store_to_mariadb` inserts 50,000 rows per `executemany` call, so memory does not grow with the table
   (a table of up to 50,000 rows is one call, as before). Existing tables keep all columns as `TEXT`.
 
+## Column descriptions
+
+A processed data file lists its columns in `tableSchema` on its FDO component: name, type in the file,
+the publisher's type where it differs (`sourceType`), description and allowed values. `table_schema` of a
+dataset, or of one source of a collection, says where they come from:
+
+| Value | Source |
+|---|---|
+| `rki` | `datapackage.json` of the RKI repository of `source_url` |
+| `who` | WHO's FluMart metadata view `VIW_FLU_METADATA` |
+| `file` | `schemas/<dataset key or component name>.json` in this repository |
+
+A collection's derived table is described when `schemas/<derived_table>.json` exists. If the publisher
+cannot be read, the previous record's columns are kept when the file's column names and types are
+unchanged (they may be out of date); otherwise the record has none. This never stops a download.
+
 ## Configured datasets
 
 All sources are public RKI GitHub repos, the WHO FluMart API, the Open-Meteo API or Nextstrain. Each dataset gets a deployment named `download__<key>`. All run nightly at 01:00 except where the schedule column says otherwise.

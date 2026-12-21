@@ -96,6 +96,11 @@ def read_file(name: str) -> dict:
     return json.loads((_SCHEMA_DIR / f"{name}.json").read_text(encoding="utf-8"))
 
 
+def schema_file_exists(name: str) -> bool:
+    """Whether ``schemas/<name>.json`` exists."""
+    return (_SCHEMA_DIR / f"{name}.json").is_file()
+
+
 @task
 def load_table_schema(kind: str | None, source_url: str, name: str) -> dict | None:
     """The publisher's schema of one source, or None. A problem never stops the download.
