@@ -1,0 +1,26 @@
+{
+  "source": "schemas/nextstrain_sarscov2_clade_counts.json",
+  "language": "en",
+  "fields": [
+    {
+      "name": "location",
+      "type": "string",
+      "description": "Country or region as named by Nextstrain"
+    },
+    {
+      "name": "clade",
+      "type": "string",
+      "description": "Nextstrain SARS-CoV-2 clade"
+    },
+    {
+      "name": "date",
+      "type": "date",
+      "description": "Sample collection date"
+    },
+    {
+      "name": "sequences",
+      "type": "integer",
+      "description": "Number of sequences of this clade from this location and date"
+    }
+  ]
+}

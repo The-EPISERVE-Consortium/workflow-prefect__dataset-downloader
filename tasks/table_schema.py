@@ -6,6 +6,7 @@ This module only fetches them. Matching them to the columns of the written file 
 
 import json
 import re
+from pathlib import Path
 from urllib.parse import quote, unquote
 from urllib.request import urlopen
 
@@ -14,6 +15,10 @@ from prefect import task
 from tasks._logging import get_logger
 
 _TIMEOUT = 30
+_SCHEMA_DIR = Path(__file__).resolve().parents[1] / "schemas"
+_WHO_METADATA = "https://xmart-api-public.who.int/FLUMART/VIW_FLU_METADATA?$format=json"
+_WHO_TABLE = re.compile(r"/FLUMART/(VIW_[A-Z0-9_]+)")
+_WHO_TYPES = {"string", "integer", "date"}
 _RKI_FILE = re.compile(
     r"https://(?:raw\.githubusercontent\.com/robert-koch-institut/(?P<repo>[^/]+)"
     r"|github\.com/robert-koch-institut/(?P<web_repo>[^/]+)/raw)"
@@ -55,6 +60,42 @@ def fetch_rki(source_url: str) -> dict:
     return {**schema, "source": source_url, "language": "de"}
 
 
+def fetch_who(source_url: str) -> dict:
+    """The column descriptions WHO's FluMart API publishes for the table of ``source_url``.
+
+    Returns:
+        The table schema, with ``source`` (the metadata view) and ``language`` ``en``.
+
+    Raises:
+        ValueError: The URL names no FluMart table, or the metadata view does not describe it.
+    """
+    match = _WHO_TABLE.search(source_url)
+    if not match:
+        raise ValueError(f"not a FluMart table: {source_url}")
+    fields = []
+    for row in _get_json(_WHO_METADATA)["value"]:
+        if row.get("TableName") != match[1]:
+            continue
+        datatype = row.get("DataType")
+        field = {"name": row["FieldName"], "type": datatype if datatype in _WHO_TYPES else "any"}
+        description = " ".join(part for part in (row.get("Description"), row.get("Comments")) if part)
+        if description:
+            field["description"] = description
+        fields.append(field)
+    if not fields:
+        raise ValueError(f"WHO describes no columns of {match[1]}")
+    return {"fields": fields, "source": _WHO_METADATA, "language": "en"}
+
+
+def read_file(name: str) -> dict:
+    """The hand-written schema ``schemas/<name>.json`` of this repository.
+
+    Raises:
+        OSError: There is no such file.
+    """
+    return json.loads((_SCHEMA_DIR / f"{name}.json").read_text(encoding="utf-8"))
+
+
 @task
 def load_table_schema(kind: str | None, source_url: str, name: str) -> dict | None:
     """The publisher's schema of one source, or None. A problem never stops the download.
@@ -72,6 +113,10 @@ def load_table_schema(kind: str | None, source_url: str, name: str) -> dict | No
     try:
         if kind == "rki":
             return fetch_rki(source_url)
+        if kind == "who":
+            return fetch_who(source_url)
+        if kind == "file":
+            return read_file(name)
         raise ValueError(f"unknown table_schema {kind!r}")
     except Exception as exc:
         get_logger(__name__).warning("No column descriptions for %s: %s", name, exc)

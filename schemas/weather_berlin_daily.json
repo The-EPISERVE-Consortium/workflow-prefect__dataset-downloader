@@ -1,0 +1,26 @@
+{
+  "source": "schemas/weather_berlin_daily.json",
+  "language": "en",
+  "fields": [
+    {
+      "name": "time",
+      "type": "date",
+      "description": "Day (Europe/Berlin)"
+    },
+    {
+      "name": "temperature_2m_max (°C)",
+      "type": "number",
+      "description": "Highest air temperature of the day 2 m above ground, in degrees Celsius"
+    },
+    {
+      "name": "temperature_2m_min (°C)",
+      "type": "number",
+      "description": "Lowest air temperature of the day 2 m above ground, in degrees Celsius"
+    },
+    {
+      "name": "temperature_2m_mean (°C)",
+      "type": "number",
+      "description": "Mean air temperature of the day 2 m above ground, in degrees Celsius"
+    }
+  ]
+}
