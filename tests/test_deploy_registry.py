@@ -222,13 +222,13 @@ def test_run_daily_is_no_longer_accepted():
         _validate_dataset_config("x", _entry(), {**DEFAULTS, "run_daily": True})
 
 
-def test_every_single_file_dataset_keeps_the_nightly_schedule_and_the_collections_run_weekly():
+def test_every_single_file_dataset_keeps_the_nightly_schedule_and_the_collections_have_their_own():
     defaults, datasets = _load_registry()
 
     schedules = {key: _validate_dataset_config(key, config, defaults)[2] for key, config in datasets.items()}
 
     assert schedules.pop("kvis_vaccination_rates") == "0 3 * * 1"
-    assert schedules.pop("circulating_subtypes") == "0 4 * * 1"
+    assert schedules.pop("circulating_subtypes") == "0 4 * * *"
     assert len(schedules) >= 15
     assert set(schedules.values()) == {NIGHTLY}
 
