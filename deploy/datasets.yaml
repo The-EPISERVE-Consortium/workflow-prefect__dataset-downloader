@@ -249,7 +249,7 @@ datasets:
     attribution: "Nextstrain (nextstrain.org), SARS-CoV-2 clade counts and RSV sequence metadata from open GenBank/ENA and Pathoplexus data, with thanks to the originating and submitting laboratories; World Health Organization (WHO), FluNet, via the WHO FluMart data API."
     qid_seed: circulating_subtypes
     dataset_url: https://nextstrain.org
-    schedule: "0 4 * * 1"   # weekly, Mondays 04:00; Nextstrain and FluNet update weekly
+    schedule: "0 4 * * *"   # daily, 04:00; Nextstrain updates more often than weekly
     deployment_name: download__circulating_subtypes
     parameters:
       derived_table: circulating_subtypes
